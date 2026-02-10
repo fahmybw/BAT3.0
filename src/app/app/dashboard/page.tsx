@@ -1,0 +1,5 @@
+import { prisma } from '@/lib/db';
+import { getSession } from '@/lib/auth';
+import { Card } from '@/components/ui/card';
+
+export default async function Dashboard(){const s=await getSession(); if(!s) return null; const [chats,contents,items,acts]= await Promise.all([prisma.chatThread.count({where:{organizationId:s.organizationId}}),prisma.contentItem.count({where:{organizationId:s.organizationId}}),prisma.calendarItem.count({where:{organizationId:s.organizationId}}),prisma.activityLog.findMany({where:{organizationId:s.organizationId},orderBy:{createdAt:'desc'},take:8})]); return <div className="space-y-4"><h1 className="text-3xl font-bold">Dashboard</h1><div className="grid gap-4 md:grid-cols-3">{[['Chats',chats],['Content',contents],['Calendar Items',items]].map(([k,v])=><Card key={String(k)}><p className="text-sm text-slate-400">{k}</p><p className="text-3xl font-bold">{v as number}</p></Card>)}</div><Card><h2 className="mb-3 font-semibold">Recent activity</h2><div className="space-y-2 text-sm">{acts.map(a=><div key={a.id} className="rounded-lg bg-muted p-2">{a.type}</div>)}</div></Card></div>}

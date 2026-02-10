@@ -1,0 +1,4 @@
+import { prisma } from '@/lib/db';
+import { getSession } from '@/lib/auth';
+
+export default async function Libraries(){ const s=await getSession(); if(!s) return null; const [chats,content,cals,sources]=await Promise.all([prisma.chatThread.count({where:{organizationId:s.organizationId}}),prisma.contentItem.count({where:{organizationId:s.organizationId}}),prisma.contentCalendar.count({where:{organizationId:s.organizationId}}),prisma.brainSource.count({where:{organizationId:s.organizationId}})]); return <div className="space-y-4"><h1 className="text-3xl font-bold">Libraries</h1><div className="grid gap-3 md:grid-cols-4">{[['Chats',chats],['Content',content],['Calendars',cals],['Brain Sources',sources]].map(([k,v])=><div key={String(k)} className="rounded-xl bg-muted p-4"><p>{k}</p><p className="text-3xl font-bold">{v as number}</p></div>)}</div></div>; }

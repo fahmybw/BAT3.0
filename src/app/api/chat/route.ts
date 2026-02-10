@@ -1,0 +1,6 @@
+import { NextResponse } from 'next/server';
+import { getSession } from '@/lib/auth';
+import { prisma } from '@/lib/db';
+import { generateText } from '@/lib/ai';
+
+export async function POST(req: Request){const s=await getSession(); if(!s) return NextResponse.redirect(new URL('/sign-in', req.url)); const f=await req.formData(); const action=String(f.get('action')); if(action==='new-thread'){const t=await prisma.chatThread.create({data:{organizationId:s.organizationId,userId:s.userId,title:'New Thread'}}); return NextResponse.redirect(new URL('/app/chat?thread='+t.id, req.url));} const threadId=String(f.get('threadId')); const content=String(f.get('content')); await prisma.chatMessage.create({data:{threadId,role:'USER',content}}); const memory=await prisma.brainIngestionSnapshot.findMany({where:{organizationId:s.organizationId,textContent:{contains:content.split(' ')[0]}},take:3}); const reply=await generateText(`User: ${content}\nMemory:\n${memory.map(m=>m.textContent.slice(0,200)).join('\n')}`,'Here is a strategic BAT response based on your organization memory.'); await prisma.chatMessage.create({data:{threadId,role:'ASSISTANT',content:reply}}); await prisma.chatThread.update({where:{id:threadId},data:{title:content.slice(0,40)}}); return NextResponse.redirect(new URL('/app/chat?thread='+threadId, req.url));}

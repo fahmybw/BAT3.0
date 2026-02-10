@@ -1,0 +1,1 @@
+export default function Page(){return <form className="space-y-3" method="post" action="/api/auth/forgot-password"><h1 className="text-2xl font-bold">Forgot password</h1><input name="email" type="email" placeholder="Email" className="w-full rounded-xl border p-2 bg-card" required/><button className="w-full rounded-xl bg-indigo-500 py-2 text-white">Send reset link</button></form>}
