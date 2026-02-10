@@ -1,0 +1,239 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = env("DATABASE_PROVIDER")
+  url      = env("DATABASE_URL")
+}
+
+enum MembershipRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum BrainSourceType {
+  NOTE
+  URL
+  FILE
+}
+
+enum WorkflowFrequency {
+  MANUAL
+  DAILY
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+}
+
+enum CalendarItemStatus {
+  DRAFT
+  APPROVED
+  REJECTED
+  POSTED
+}
+
+model User {
+  id             String   @id @default(cuid())
+  name           String?
+  email          String   @unique
+  passwordHash   String
+  twoFaEnabled   Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  memberships    Membership[]
+  sessions       Session[]
+  resetTokens    PasswordResetToken[]
+  otpTokens      EmailOtpToken[]
+  chatThreads    ChatThread[]
+  contentItems   ContentItem[]
+  activityLogs   ActivityLog[]
+}
+
+model Organization {
+  id              String   @id @default(cuid())
+  name            String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  memberships     Membership[]
+  brainSources    BrainSource[]
+  snapshots       BrainIngestionSnapshot[]
+  workflows       BrainWorkflow[]
+  chatThreads     ChatThread[]
+  contentItems    ContentItem[]
+  calendars       ContentCalendar[]
+  calendarItems   CalendarItem[]
+  activityLogs    ActivityLog[]
+  postedLogs      PostedLog[]
+}
+
+model Membership {
+  id             String         @id @default(cuid())
+  userId         String
+  organizationId String
+  role           MembershipRole @default(MEMBER)
+  createdAt      DateTime       @default(now())
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, organizationId])
+}
+
+model Session {
+  id             String   @id @default(cuid())
+  tokenHash      String   @unique
+  userId         String
+  organizationId String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt      DateTime
+  createdAt      DateTime @default(now())
+  lastSeenAt     DateTime @default(now())
+}
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model EmailOtpToken {
+  id        String   @id @default(cuid())
+  userId    String
+  otpHash   String
+  expiresAt DateTime
+  consumedAt DateTime?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model BrainSource {
+  id             String          @id @default(cuid())
+  organizationId String
+  title          String
+  type           BrainSourceType
+  content        String
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  snapshots      BrainIngestionSnapshot[]
+  workflows      BrainWorkflow[]
+}
+
+model BrainIngestionSnapshot {
+  id             String        @id @default(cuid())
+  organizationId String
+  brainSourceId  String
+  textContent    String
+  createdAt      DateTime      @default(now())
+  source         BrainSource   @relation(fields: [brainSourceId], references: [id], onDelete: Cascade)
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+model BrainWorkflow {
+  id             String            @id @default(cuid())
+  organizationId String
+  brainSourceId  String
+  frequency      WorkflowFrequency @default(MANUAL)
+  nextRunAt      DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  source         BrainSource       @relation(fields: [brainSourceId], references: [id], onDelete: Cascade)
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+model ChatThread {
+  id             String        @id @default(cuid())
+  organizationId String
+  userId         String
+  title          String
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages       ChatMessage[]
+}
+
+model ChatMessage {
+  id         String      @id @default(cuid())
+  threadId   String
+  role       MessageRole
+  content    String
+  createdAt  DateTime    @default(now())
+  thread     ChatThread  @relation(fields: [threadId], references: [id], onDelete: Cascade)
+}
+
+model ContentItem {
+  id             String       @id @default(cuid())
+  organizationId String
+  userId         String
+  channel        String
+  purpose        String
+  postType       String
+  tone           String
+  length         String
+  audience       String
+  cta            String
+  extraInput     String?
+  output         String
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ContentCalendar {
+  id             String         @id @default(cuid())
+  organizationId String
+  goals          String
+  channels       String
+  cadence        String
+  themes         String
+  timeframe      String
+  createdAt      DateTime       @default(now())
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  items          CalendarItem[]
+}
+
+model CalendarItem {
+  id             String             @id @default(cuid())
+  organizationId String
+  calendarId     String
+  dateUtc        DateTime
+  channel        String
+  caption        String
+  hashtags       String
+  creativeNotes  String
+  status         CalendarItemStatus @default(DRAFT)
+  scheduledAt    DateTime?
+  postedAt       DateTime?
+  createdAt      DateTime           @default(now())
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  calendar       ContentCalendar    @relation(fields: [calendarId], references: [id], onDelete: Cascade)
+}
+
+model PostedLog {
+  id             String       @id @default(cuid())
+  organizationId String
+  calendarItemId String
+  provider       String
+  payload        String
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+model ActivityLog {
+  id             String       @id @default(cuid())
+  organizationId String
+  userId         String?
+  type           String
+  metadata       String
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
